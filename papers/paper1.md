@@ -1,6 +1,5 @@
 # Locating Errors in Lean Proofs under a Verification Budget
 
-Code and materials: [https://github.com/20031213/verified-language-research](https://github.com/20031213/verified-language-research)
 
 ## Abstract
 
@@ -183,7 +182,7 @@ Competing interests. The author declares no competing interests.
 
 Use of AI. Language models generated the proof attempts. AI tools assisted with analysis code, literature searches, drafting and revision. Earlier AI-assisted annotations were excluded from the reference outcomes. The single-region reference uses Lean replay.
 
-Data availability. The local research package contains the script-level observations, query traces and analysis scripts. A public release location has yet to be specified.
+Data availability. Code and selected summary results are available in the private repository at [https://github.com/20031213/verified-language-research](https://github.com/20031213/verified-language-research).
 
 ## References
 
