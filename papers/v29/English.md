@@ -211,7 +211,7 @@ Funding. The author received no funding for this research.
 
 Competing interests. The author declares no competing interests.
 
-Use of AI. Language models generated the proof attempts. AI tools assisted with analysis code, literature searches, drafting and revision. Earlier AI-assisted annotations were excluded from the reference outcomes. The single-region reference uses Lean replay.
+Use of AI. Language models generated the proof attempts. AI tools assisted with analysis code, literature searches, drafting and revision. The single-region reference uses Lean replay.
 
 Author contributions (CRediT). The sole author contributed Conceptualization, Methodology, Investigation, and Writing – review and editing.
 
