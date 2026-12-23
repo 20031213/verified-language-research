@@ -1,5 +1,7 @@
 # Locating Errors in Lean Proofs under a Verification Budget
 
+Code and materials: [https://github.com/20031213/verified-language-research](https://github.com/20031213/verified-language-research)
+
 ## Abstract
 
 Lean reports where checking a proof failed. A developer may instead need a small region that can be set aside while the rest of the proof is checked. We investigate how diagnostic locations should guide that search. Among 603 model-generated proof attempts on 67 tasks, 227 failed with located diagnostics and 194 of these parsed successfully. We checked all 1,571 eligible single regions in the parsed scripts. In 115 scripts at least one replacement with a temporary placeholder isolated the failure. A policy requiring coverage of every diagnostic line isolated 92 scripts in 106 queries. On 21 further scripts no region covered all diagnostic lines, although a single replacement sufficed. Using diagnostics to order a complete search recovered all 115 cases. With eight queries allowed per script, diagnostic-guided depth-first search preceded by the coverage policy and a simple ranking of spans isolated the same 114 scripts in 586 and 577 queries, respectively. The results support using diagnostic coverage as a priority when omissions are costly. They provide little evidence of an additional advantage from traversal order. Isolation measures what can be checked under a placeholder assumption and leaves the causal fault open.
