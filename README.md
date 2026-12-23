@@ -6,6 +6,7 @@
 - [论文一 v2.9](papers/v29/English.md) · [PDF](papers/v29/Lean-Localization.pdf) · [审稿账本](papers/v29/Review-ledgers.zip)。
 - `research/`：研究路线、架构、实验设计与机制说明。
 - `results/`：论文一对照及预算汇总。
+- [Mathlib 顶层源码](third_party/mathlib4/) 收录了 [Mathlib v4.36.0](https://github.com/leanprover-community/mathlib4/tree/v4.36.0) 的 `Mathlib.lean`、`Mathlib/Init.lean` 和 `Mathlib/Tactic.lean`，附原始许可证与工具链版本。编译时仍需完整的上游库及其依赖。
 
 ## 运行
 
