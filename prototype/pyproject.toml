@@ -1,0 +1,13 @@
+[project]
+name = "mathlang-prototype"
+version = "0.1.0"
+description = "Minimal math-inspired programming language with typed IR and auditable Python lowering"
+requires-python = ">=3.10"
+dependencies = ["numpy>=1.26"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["mathlang*"]
