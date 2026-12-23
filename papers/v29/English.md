@@ -2,7 +2,7 @@
 
 ## Abstract
 
-Lean diagnostics can point outside the smallest proof region whose replacement allows the remaining declaration to check. We tested 1,571 eligible single regions in 194 parsed failures drawn from 603 generated proofs. Of 115 scripts with an isolating region, a policy requiring coverage of every diagnostic line found 92 in 106 queries. Twenty-one attainable scripts had no region covering all diagnostic lines. At a budget of eight queries per script, diagnostic-ordered depth-first search with an initial coverage pass and a post hoc flat ranking isolated the same 114 scripts, using 586 and 577 queries respectively. For this corpus, retaining spans outside the reported lines recovered cases excluded by the coverage rule. The flat ranking matched the traversal's observed coverage. Each query replaces one supported span with sorry and submits the resulting declaration to Lean. We count a hit when the remaining code checks under the placeholder assumption. Several spans can yield a hit on the same script, so the smallest successful mask need not identify the causal fault.
+Lean diagnostics can point outside the smallest proof region whose replacement allows the remaining declaration to check. We tested 1,571 eligible single regions in 194 parsed failures drawn from 603 generation requests. Of 115 scripts with an isolating region, a policy requiring coverage of every diagnostic line found 92 in 106 queries. Twenty-one attainable scripts had no region covering all diagnostic lines. At a budget of eight queries per script, diagnostic-ordered depth-first search with an initial coverage pass and a post hoc flat ranking isolated the same 114 scripts, using 586 and 577 queries respectively. For this corpus, retaining spans outside the reported lines recovered cases excluded by the coverage rule. The flat ranking matched the traversal's observed coverage. In the single-region analysis, each logical query masks one eligible span with `sorry` and checks the edited declaration in Lean. A successful mask establishes local checkability under a placeholder assumption. It does not identify a causal fault or demonstrate that a replacement proof can be synthesized.
 
 Keywords: Lean, proof diagnostics, fault localization, abstract syntax trees, verification budgets
 
@@ -34,7 +34,7 @@ For a declaration s, let V be the finite set of supported proof regions. Each re
 
 For a single-region query, replace exactly v with `sorry` in a fresh copy of s. We record a hit if the declaration produces no Lean error and the expected placeholder warning is present. We also check the placeholder dependency in the successful native probes. The result is evidence that the surrounding code checks under the assumption introduced by the placeholder. A masked tactic may have been valid in isolation. In particular, an earlier choice of tactic may have created an inappropriate goal.
 
-Let W be the set of successful single regions. A script is attainable when W is nonempty. A minimum hit returns a member of W with the least c(v), allowing ties. A hit at budget b must occur within the first b queries on that script. We report the total number of such hits and the sum of queries actually used, including failed checks. An abstention uses zero queries. Cached observations count as queries when a policy requests them. Batch startup, parsing and elapsed time are outside this cost model.
+Let W be the set of successful single regions. A script is attainable when W is nonempty. A minimum hit returns a member of W with the least c(v), allowing ties. A hit at budget b must occur within the first b queries on that script. We report the total number of such hits and the sum of queries actually used, including failed checks. An abstention uses zero queries. A logical query counts one requested declaration check, including a cache hit. The cost model excludes batch startup, parsing, cache management and elapsed time. In the combined policies of Section 6.4, identical masks are requested only once.
 
 ### 3.2  Why a complete audit helps
 
@@ -44,9 +44,11 @@ We extended an earlier audit of cheaper candidates to every supported single reg
 
 ## 4  Search policies
 
+Figure 1 shows how DirectDFS shares a query budget between its initial coverage test and the subsequent traversal.
+
 ![DirectDFS selection and verification loop](figures/fig1.png)
 
-**Fig. 1.** DirectDFS uses a single budget. A miss returns control to the active phase. Once DFS starts, it never returns to Direct. Exhausting the budget alone cannot establish that no isolating span exists.
+**Fig. 1** DirectDFS uses a single budget. A miss returns control to the active phase. Once DFS starts, it never returns to Direct. Exhausting the budget alone cannot establish that no isolating span exists
 
 ### 4.1  Direct selection
 
@@ -82,9 +84,11 @@ return no isolating single region
 
 **Proof.** Postorder visits every vertex of the finite forest once. Every skipped vertex was already checked by Direct. Thus a run without an earlier hit tests all n regions. Conversely, a returned region has passed the isolation check. Completeness says nothing about the cost of the first hit.
 
+Figure 2 traces the first three probes on DeepSeek W19. After the only span covering both diagnostic lines fails, the traversal explores a smaller subtree.
+
 ![A recorded search through the W19 span forest](figures/fig2.png)
 
-**Fig. 2.** Direct tests v9, the only span covering both diagnostics. ErrorDFS then visits v6 before its parent v7. Masking v6 leaves an error. Masking the entire local lemma v7 in the original proof isolates the failure. The proof body is shown for context and cannot be queried.
+**Fig. 2** Direct tests v9, the only span covering both diagnostics. ErrorDFS then visits v6 before its parent v7. Masking v6 leaves an error. Masking the entire local lemma v7 in the original proof isolates the failure. The span tree is shown for context. The proof body cannot be queried. This run uses seed 303 and is separate from the seed-101 example discussed in Section 7
 
 We compare source-order preorder and postorder, increasing cost alone (Size), and a post hoc baseline (Flat) introduced after inspecting the traversal results. Flat sorts all spans by decreasing diagnostic-line count and then increasing cost and source offsets. It uses the same native spans without traversing parent-child links. Size returns a minimum whenever it succeeds because every cheaper candidate precedes the returned one. Flat tests the same first region as Direct when a covering region exists. If none exists, Flat can still query a region.
 
@@ -96,7 +100,7 @@ FirstAST starts at the innermost supported span containing the first diagnostic 
 
 ### 5.1  From generation requests to parsed failures
 
-We used 22 Lean Workbook tasks [2] and 45 PutnamBench tasks [3]. DeepSeek-Prover-V2-7B, Goedel-Prover-V2-8B and Qwen2.5-Coder-3B-Instruct received the same user messages at seeds 101, 202 and 303. We used the embedded chat templates, temperature 0.7, top-p 1 and a limit of 1,024 generated tokens. Lean and Mathlib were at version 4.36.0 [6, 7]. We report a repeated run on the same tasks and seeds as an earlier run. The inference device changed during resumption.
+Table 1 reports generation outcomes and parser acceptance by model. We used 22 Lean Workbook tasks [2] and 45 PutnamBench tasks [3]. DeepSeek-Prover-V2-7B, Goedel-Prover-V2-8B and Qwen2.5-Coder-3B-Instruct received the same user messages at seeds 101, 202 and 303. We used the embedded chat templates, temperature 0.7, top-p 1 and a limit of 1,024 generated tokens. Lean and Mathlib were at version 4.36.0 [6, 7]. We report a repeated run on the same tasks and seeds as an earlier run. After device renumbering, the resumption script selected the NVIDIA GeForce RTX 4050 by name. The resumption log (progress_1223.log) records Vulkan1 for 18 Goedel requests (P40–P45) and all 201 Qwen requests. Exact device allocation per request was not archived. This limits reproducibility.
 
 **Table 1. Generation outcomes and entry into the native analysis.** Parsed is a subset of located failures. Each model received 201 requests.
 
@@ -111,11 +115,11 @@ Rejections include declaration and filtering failures. Of the 227 failed declara
 
 The 1,024-token cap truncated 144/201 Goedel outputs and 96/201 Qwen outputs. Of the 115 scripts admitting a single isolating region, DeepSeek contributed 102/115, Goedel 11/115 and Qwen 2/115. These fractions describe the composition of the attainable set. They do not estimate a generator's success probability. The decoding cap and the compatibility of generated syntax with the parser and span extractor confound comparisons across generators.
 
-**Denominators and zero coding.** The generation ledger contains 603 requests. The frozen analysis scores each model separately over its 201 requests. A request earns zero unless it yields a minimum hit within the cap. Truncations, rejections and already verified proofs therefore contribute zero localization yield. The conditional source-tree analysis retains all 227 failures with located diagnostics. For its hit indicators, a script with no supported target, an abstention or a failed search contributes zero. The native AST analysis excludes the 33 parse failures and retains 194 parsed scripts. All 16 without candidates contribute zero hits, as do abstentions and unsuccessful searches. A failed probe consumes a query even when its hit indicator is zero. Conditioning on the 115 attainable scripts answers the separate question of how many available solutions a policy found.
+**Denominators and zero coding.** Figure 3 shows how each selection step changes the denominator. The generation ledger contains 603 requests. The frozen analysis scores each model separately over its 201 requests. A request earns zero unless it yields a minimum hit within the cap. Truncations, rejections and already verified proofs therefore contribute zero localization yield. The conditional source-tree analysis retains all 227 failures with located diagnostics. For its hit indicators, a script with no supported target, an abstention or a failed search contributes zero. The native AST analysis excludes the 33 parse failures and retains 194 parsed scripts. All 16 without candidates contribute zero hits, as do abstentions and unsuccessful searches. A failed probe consumes a query even when its hit indicator is zero. Conditioning on the 115 attainable scripts answers the separate question of how many available solutions a policy found.
 
 ![Cohorts and scoring rules](figures/fig3.png)
 
-**Fig. 3.** The analysis populations are nested. The frozen comparison scores requests separately by model. The final group conditions on the existence of an isolating single span.
+**Fig. 3** The analysis populations are nested. The frozen comparison scores requests separately by model. The final group conditions on the existence of an isolating single span
 
 The analysis follows four nested counts: 603 generation requests, 227 failures with located diagnostics, 194 scripts accepted by the native parser, and 115 scripts with at least one isolating single span. The native policy comparisons use all 194 parsed scripts; conditioning on the 115 attainable scripts answers a separate question about search coverage. The 1,024-token limit and parser compatibility affect entry into these groups. We do not use the resulting model counts to rank generator capability.
 
@@ -123,7 +127,7 @@ The analysis follows four nested counts: 603 generation requests, 227 failures w
 
 Our earlier source tree, V2, attached the first diagnostic in emission order to its deepest enclosing node. Rule A chose its parent at depths of at least two. Rule B selected direct explicit branches when the mapped node had two or more such children. Consecutive local lemmas did not count as branches. The union of the two rules fired in 23 of 227 scripts at the first diagnostic, in 24 across all diagnostics and in 44 on scanning the tree. Of the 18 scripts with an isolating V2 candidate, 11 also activated a rule at some diagnostic. This intersection concerns scripts and does not imply that the rule selected the successful region.
 
-The locally frozen comparison concerned DirectE, which spends unused Direct budget on untested all-diagnostic rule targets in node order, against preorder DFS on V2. The outcome was a minimum hit per generation request at cap one. We averaged paired differences within tasks and resampled the 67 tasks 10,000 times for this frozen V2 contrast only. Estimated differences in percentage points were 3.98 for DeepSeek (95% percentile interval 0.50 to 8.46), 1.99 for Goedel (0.50 to 3.98) and zero for Qwen. Only four, four and zero tasks respectively showed a difference, below the required ten. The primary comparison did not meet its decision rule.
+Before generation, the local v1.7 protocol fixed the V2 comparison, its endpoint and its decision rule. The comparison concerned DirectE, which spends unused Direct budget on untested all-diagnostic rule targets in node order, against preorder DFS on V2. The outcome was a minimum hit per generation request at cap one. We averaged paired differences within tasks and resampled the 67 tasks 10,000 times (seed 1601) for this frozen V2 contrast only. Estimated differences in percentage points were 3.98 for DeepSeek (95% percentile interval 0.50 to 8.46), 1.99 for Goedel (0.50 to 3.98) and zero for Qwen. The protocol required a positive lower interval bound, at least ten tasks with a discordant trial and a positive difference after excluding requests with a recorded timeout. These criteria applied separately to each model. Only four, four and zero tasks, respectively, showed a difference. The 95% intervals apply only to this V2 contrast. Later native AST comparisons are exploratory. The primary comparison did not meet its decision rule.
 
 DirectE spent 29 queries for 18 isolations. Direct alone spent 18 for the same count. This motivated examining selection separately from fallback. The native analysis below changes the candidate set and the policies. It cannot reverse the frozen result.
 
@@ -139,7 +143,7 @@ Coverage also failed in the other direction. Fourteen of the 103 first probes fa
 
 ### 6.2  How much does diagnostic ordering buy?
 
-Sections 6.2–6.4 report descriptive paired counts on the 194 parsed scripts. No task-cluster bootstrap intervals or significance tests were computed for these native AST comparisons. The intervals in Section 5.2 apply only to the frozen V2 contrast.
+Table 2 compares single-region policies at three query caps and at their respective stopping points. Sections 6.2–6.4 report descriptive paired counts on the 194 parsed scripts. No task-cluster bootstrap intervals or significance tests were computed for these native AST comparisons. The intervals in Section 5.2 apply only to the frozen V2 contrast.
 
 **Table 2. Single-region policies on the same 194 scripts.** Each entry gives queries / isolated scripts / minimum hits, in that order. All 194 parsed scripts are included. Stop allows each policy to reach its own stopping condition.
 
@@ -156,15 +160,17 @@ Sections 6.2–6.4 report descriptive paired counts on the 194 parsed scripts. N
 
 At one query per script, Direct used 103 queries and isolated 89 scripts; FirstAST used 155 and isolated 86. Direct abstained on 91 scripts. Of the minimum hits, 79 were shared, nine were unique to Direct and four were unique to FirstAST. Goedel accounted for four of the five net additional minimum hits. At cap one, DirectDFS isolated 93 scripts in 178 queries.
 
-Changing only the order of siblings in postorder raised first-query hits from 8 to 89. In the flat comparison, adding diagnostic priority to Size raised the count from 10 to 94. Both comparisons preserve the 178 first queries. Thus the observed gain from prioritizing diagnostics does not depend on allowing a policy to abstain.
+Figure 4 shows how isolation rates change as the per-script budget increases. Changing only the order of siblings in postorder raised first-query hits from 8 to 89. In the flat comparison, adding diagnostic priority to Size raised the count from 10 to 94. Both comparisons preserve the 178 first queries. Thus the observed gain from prioritizing diagnostics does not depend on allowing a policy to abstain.
 
 ![Isolation rate by query cap](figures/fig4.png)
 
-**Fig. 4.** Isolation rate at each per-script query cap. The denominator is 194 parsed scripts, including 16 without eligible spans. Flat was designed after inspection of traversal results.
+**Fig. 4** Isolation rate at each per-script query cap. The denominator is 194 parsed scripts, including 16 without eligible spans. Flat was designed after inspection of traversal results
 
 ### 6.3  Does the tree traversal add value beyond ranking?
 
 Flat is a post hoc control for the contribution of traversal beyond diagnostic ranking. At cap four, Flat found two cases missed by DirectDFS and lost none. At cap eight, Flat used 577 queries and DirectDFS used 586 to isolate the same 114 scripts. Both first reached all 115 at cap 13 in this sample. This observed cap gives no guarantee for unseen declarations.
+
+Table 3 breaks down the uncapped query totals and minimum hits by generator.
 
 **Table 3. Uncapped search by generator.** All three complete policies recovered the attainable count in each row. Entries give queries / minimum hits.
 
@@ -175,17 +181,17 @@ Flat is a post hoc control for the contribution of traversal beyond diagnostic r
 | Qwen | 2 | 309 / 2 | 285 / 2 | 285 / 2 |
 | Total | 115 | 1007 / 113 | 878 / 110 | 869 / 112 |
 
-On the 115 attainable scripts, Flat reached the first hit earlier in three cases and DirectDFS did so in one. The other 111 required equal query counts. Uncapped, Flat used 869 queries against 878 for DirectDFS and returned two more minima. Although DirectDFS used 30.6% fewer queries than preorder, this comparison with Flat gives little support to attributing the savings to hierarchical traversal itself.
+On the 115 attainable scripts, Flat reached the first hit earlier in three cases and DirectDFS did so in one. The other 111 required equal query counts. Uncapped, Flat used 869 queries against 878 for DirectDFS and returned two more minima. DirectDFS used 30.6% fewer logical queries than preorder. Flat, the post hoc control, reached the same coverage with fewer queries. The comparison with preorder cannot separate the effects of diagnostic priority and tree traversal.
 
-With untested span outcomes unrestricted, certifying absence requires checking every eligible span. The 79 unattainable scripts contained 700 spans, so every complete ordering used 700 queries on them. These checks accounted for 80.6% of Flat's total. On attainable scripts alone, Flat required 169 queries and DirectDFS 178.
+Certifying absence requires checking every eligible span when outcomes of untested spans remain unrestricted. The 79 unattainable scripts contained 700 spans, so every complete ordering used 700 queries on them. These checks accounted for 80.6% of Flat's total. On attainable scripts alone, Flat required 169 queries and DirectDFS 178.
 
 ### 6.4  When more than one region can be returned
 
-MultiAST isolated 115 scripts in 270 queries, including 26 successful masks with several holes. Its successes overlapped the single-region attainable set on 93 scripts. MultiAST isolated 22 scripts with no successful single region and missed 22 with a single-region solution.
+MultiAST isolated 115 scripts in 270 queries, including 26 successful masks with several holes. Figure 5 shows that 93 of these scripts also admitted a single isolating region. MultiAST isolated 22 scripts with no successful single region and missed 22 with a single-region solution.
 
 ![Overlap between the single-region audit and MultiAST](figures/fig5.png)
 
-**Fig. 5.** Each approach identifies 115 scripts, but only 93 are common to both. The two middle rows show scripts reached by only one approach. The last row includes scripts without an eligible span.
+**Fig. 5** Each approach identifies 115 scripts, but only 93 are common to both. The two middle rows show scripts reached by only one approach. The last row includes scripts without an eligible span
 
 Replaying MultiAST first and then DirectDFS on failures, with identical masks reused, isolated 137 of 194 scripts in 724 logical queries. Reversing these policies gave the same union in 962 queries. Among the remaining 57 scripts, 16 had no candidate and 41 had candidates but no observed success. We did not enumerate arbitrary combinations. The union is an observed lower bound on attainable coverage when several regions are allowed. The single-region audit cannot certify joint minimality across multiple holes or substitute for evaluating actual patch synthesis.
 
@@ -193,7 +199,7 @@ Replaying MultiAST first and then DirectDFS on failures, with identical masks re
 
 The coverage rule offers a short first pass: Direct used 106 queries to isolate 92 scripts and stopped without a hit on the remaining 102. Of the 23 attainable scripts it missed, 21 had no span covering all diagnostic lines. A tool that needs to continue searching can retain those spans and rank them by diagnostic coverage. At cap eight, Flat and DirectDFS each isolated 114 scripts, with 577 and 586 queries respectively. If the goal is the smallest supported span, Size checks candidates in increasing cost order and certifies a minimum on its first hit.
 
-For DeepSeek W19, seed 101, the earlier source tree exposed a local lemma body covering 74.8% of the proof. The native tree exposed the final tactic at 5.3%. Extractor boundaries changed which spans the search could test on this script. The observed benefit of the tree lies in defining those boundaries; Section 6.3 compares traversal with a flat diagnostic ranking.
+For DeepSeek W19, seed 101, the V2 tree exposed a local lemma body covering 74.8% of the proof (113/151 non-whitespace characters, record W19_101, DeepSeek V2 DFS, node 1). The native tree exposed the final `linarith` inside that lemma on line 9 (8/151, 5.3%, native node 3). The seed-303 trace in Figure 2 comes from a separate run. Extractor boundaries changed which spans the search could test on this script. The observed benefit of the tree lies in defining those boundaries; Section 6.3 compares traversal with a flat diagnostic ranking.
 
 Replacing a span with sorry tests whether the remaining declaration checks under the placeholder assumption. A successful mask can hide several obligations, and disjoint masks can produce the same checker outcome. Measuring causal localization would require controlled faults or independent labels. A declaration containing a placeholder remains incomplete. Single-span minimality also gives no guarantee of joint minimality for several masks or of successful patch synthesis.
 
@@ -215,9 +221,17 @@ Use of AI. Language models generated the proof attempts. AI tools assisted with 
 
 Author contributions (CRediT). The sole author contributed Conceptualization, Methodology, Investigation, and Writing – review and editing.
 
-Version freeze. This revision uses the v2.4 analysis snapshot. The archived v0.6–v1.0 cohorts supply no additional observations. The v2.0 backtracking archive is retained as a fixed record of native probes on the same scripts. Later audits reuse matching observations without counting them as independent samples. No historical cohort was pooled with the repeated run. Only the V2 comparison in Section 5.2 was frozen prospectively. The analysis snapshot does not confer prospective status on the native comparisons.
+Version freeze. Manuscript v29 reports analysis ledger snapshot v2.4. The archived v0.6–v1.0 cohorts supply no additional observations. The v2.0 backtracking archive is retained as a fixed record of native probes on the same scripts. Later audits reuse matching observations without counting them as independent samples. No historical cohort was pooled with the repeated run. Only the V2 comparison in Section 5.2 was frozen prospectively. The analysis snapshot does not confer prospective status on the native comparisons.
 
-Data availability. Code and selected summaries are available at https://github.com/20031213/verified-language-research. During review, the accompanying Review-ledgers.zip is the reference for the reported CSV ledgers. Its manifest.csv records relative paths and SHA-256 checksums. The package excludes model weights and a complete Lean environment.
+Data availability. Online Resource 1 contains the analysis ledgers. Their CSV files and manifest are identical to those in Review-ledgers.zip under papers/v29 at commit f3e189d9d355e3a0f826e16912028b83b896721b in this repository. Online Resource 2 provides the scripts and inputs for aggregate checks and selected Lean replays. The supplements omit model weights, the full Lean/Mathlib installation and the complete set of edited declarations.
+
+The repository archives the experimental Mathlib sources under third_party/mathlib4 at commit 14b1819a9082325dd77c352591a91dd7f9c7b2fc. The paths and Git blob hashes of Mathlib.lean and all 8,712 Lean modules under Mathlib/ match Mathlib v4.36.0 [7] (upstream commit fc4f59e577feb1a4956671bc04ac18aaaf8cd842). The local installation lacks Git history. This comparison establishes source identity for those files only.
+
+### Supplementary information
+
+**Online Resource 1** (ESM_1.zip) — Eighteen CSV ledgers for Tables 1–3 and the empirical figures, with relative paths and SHA-256 checksums in manifest.csv.
+
+**Online Resource 2** (ESM_2.zip) — Ledger audit, native span extractor, Lean toolchain and dependency files, and representative W19 replays for seeds 101 and 303.
 
 Generation and source selection. v17_models contains prospective.csv under each of deepseek, goedel and qwen, plus comparison.csv. v21_paper contains cases.csv and cohort.csv.
 
@@ -233,12 +247,12 @@ Traversal and controls. v23_dfs contains nodes.csv, traces.csv, summary.csv, fal
 
 [3] Tsoukalas, G., Lee, J., Jennings, J., Xin, J., Ding, M., Jennings, M., Thakur, A., Chaudhuri, S. (2024). [PutnamBench: Evaluating Neural Theorem-Provers on the Putnam Mathematical Competition](https://papers.nips.cc/paper_files/paper/2024/hash/1582eaf9e0cf349e1e5a6ee453100aa1-Abstract-Datasets_and_Benchmarks_Track.html). Advances in Neural Information Processing Systems 37, Datasets and Benchmarks Track.
 
-[4] Pavlinović, Z., King, T., Wies, T. [Practical SMT-Based Type Error Localization](https://cs.nyu.edu/~wies/publ/practical_smt-based_type_error_localization.pdf).
+[4] Pavlinović, Z., King, T., Wies, T. (2015). Practical SMT-based type error localization. In: Proceedings of the 20th ACM SIGPLAN International Conference on Functional Programming (ICFP 2015), pp. 412–423. ACM. https://doi.org/10.1145/2784731.2784765
 
 [5] de Moura, L., Ullrich, S. (2021). [The Lean 4 Theorem Prover and Programming Language](https://doi.org/10.1007/978-3-030-79876-5_37). Automated Deduction – CADE 28, LNCS 12699, pp. 625–635. Springer.
 
-[6] Lean developers. [Lean 4, release v4.36.0](https://github.com/leanprover/lean4/releases/tag/v4.36.0). Software release.
+[6] Lean developers. Lean 4, release v4.36.0. https://github.com/leanprover/lean4/releases/tag/v4.36.0
 
-[7] The mathlib Community. [Mathlib for Lean 4, release v4.36.0](https://github.com/leanprover-community/mathlib4/releases/tag/v4.36.0). Software release.
+[7] The mathlib Community. Mathlib for Lean 4, release v4.36.0. https://github.com/leanprover-community/mathlib4/releases/tag/v4.36.0
 
 [8] Yang, K., Swope, A., Gu, A., Chalamala, R., Song, P., Yu, S., Godil, S., Prenger, R.J., Anandkumar, A. (2023). [LeanDojo: Theorem Proving with Retrieval-Augmented Language Models](https://proceedings.neurips.cc/paper_files/paper/2023/hash/4441469427094f8873d0fecb0c4e1cee-Abstract-Datasets_and_Benchmarks.html). Advances in Neural Information Processing Systems 36, Datasets and Benchmarks Track.
